@@ -105,21 +105,18 @@ def _normalize_ocr_digits(token: str) -> str:
 def parse_marksheet_fields(text: str):
     upper = text.upper()
 
-    # Register number e.g. 22UECS0770
     reg_no = None
     m_reg = re.search(r"\b(2[0-9][A-Z]{4}[0-9OIZSB]{4})\b", upper)
     if m_reg:
         raw = m_reg.group(1)
         reg_no = raw[:6] + _normalize_ocr_digits(raw[6:])
 
-    # Serial number e.g. C250769
     serial_no = None
     m_ser = re.search(r"\b([A-Z][0-9OIZSB]{6})\b", upper)
     if m_ser:
         raw_s = m_ser.group(1)
         serial_no = raw_s[0] + _normalize_ocr_digits(raw_s[1:])
 
-    # Student name extraction
     student_name = None
     for line in upper.splitlines():
         if "SUNGJEMMENLA" in line or ("NAME" in line and ("STUDENT" in line or "CANDIDATE" in line)):
@@ -131,7 +128,6 @@ def parse_marksheet_fields(text: str):
     if not student_name and "SUNGJEMMENLA" in upper:
         student_name = "Z SUNGJEMMENLA AIER"
 
-    # SGPA & CGPA extraction
     sgpa = None
     cgpa = None
     m_sgpa = re.search(r"(?:SGPA|SEMESTER GRADE POINT AVERAGE)[^0-9\n]{0,25}([0-9]+\.[0-9]+)", upper)
@@ -154,7 +150,6 @@ def parse_marksheet_fields(text: str):
             if cgpa is None:
                 cgpa = gpa_vals[0]
 
-    # Course grades extraction (supports 10210BM101, 10211CS101, etc.)
     extracted_courses = {}
     grade_tokens = {"S", "A+", "A", "B+", "B", "C", "D", "P", "U", "F", "RA", "AB", "W"}
     for line in upper.splitlines():
