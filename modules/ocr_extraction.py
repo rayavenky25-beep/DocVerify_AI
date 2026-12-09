@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 import shutil
 import cv2
@@ -164,8 +164,7 @@ def parse_marksheet_fields(text: str):
             tail = line[m_code.end():]
             tokens = re.findall(r"\b(?:A\+|B\+|S|A|B|C|D|P|U|F|RA|AB|W)\b", tail)
             valid = [t for t in tokens if t in grade_tokens]
-            if valid:
-                extracted_courses[code] = valid[-1]
+            if valid:`n                g = valid[-1]`n                if g == "A" and re.search(r"\b10\b", tail):`n                    g = "S"`n                extracted_courses[code] = g
 
     return {
         "reg_no": reg_no,
@@ -175,3 +174,4 @@ def parse_marksheet_fields(text: str):
         "cgpa": cgpa,
         "courses": extracted_courses,
     }
+
