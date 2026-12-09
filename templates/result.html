@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Verification Result — DocVerify AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">DocVerify AI</a>
+    <span class="nav-meta">Forensic Diagnostic Report</span>
+  </div>
+
+  <div class="container">
+    <div class="verdict-banner verdict-{{ result.badge }}">
+      <div>
+        <div style="font-size:0.82rem; font-weight:700; text-transform:uppercase;">Verification Verdict</div>
+        <h2 style="margin:4px 0;">{{ result.verdict }}</h2>
+        <div>Trust Score: <strong>{{ result.trust_score }}%</strong> (Registry: {{ result.db_score }}% | Forensics: {{ result.forensic_score }}%)</div>
+      </div>
+      <div>
+        <a class="btn btn-secondary" href="{{ url_for('download_report', filename=pdf_name) }}">Download PDF Dossier</a>
+        <a class="btn" href="{{ url_for('index') }}" style="margin-left:8px;">Verify Another</a>
+      </div>
+    </div>
+
+    {% if result.discrepancies %}
+    <div class="card" style="margin-bottom:22px; border-left:5px solid #dc2626;">
+      <h2 style="color:#b91c1c;">Tampering &amp; Discrepancy Alerts</h2>
+      <ul>
+        {% for item in result.discrepancies %}
+          <li><strong>{{ item }}</strong></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Uploaded Marksheet Preview</h2>
+        <img class="preview-img" src="{{ url_for('uploaded_file', filename=filename) }}" alt="Uploaded Marksheet">
+      </div>
+      <div class="card">
+        <h2>NetworkX Evidence Graph</h2>
+        <img class="preview-img" src="data:image/png;base64,{{ graph_b64 }}" alt="Evidence Graph">
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:22px;">
+      <h2>12-Point Registry &amp; Image Forensics Breakdown</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Diagnostic Check</th>
+            <th>Status</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chk in result.checks %}
+          <tr>
+            <td><code>{{ chk.id }}</code></td>
+            <td><strong>{{ chk.name }}</strong></td>
+            <td>
+              {% if chk.status == 'PASS' %}
+                <span class="badge badge-success">PASS</span>
+              {% elif chk.status == 'WARN' %}
+                <span class="badge badge-warning">WARN</span>
+              {% else %}
+                <span class="badge badge-danger">FAIL</span>
+              {% endif %}
+            </td>
+            <td>{{ chk.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Extracted OCR Text Preview</h2>
+      <pre class="ocr-box">{{ result.raw_ocr_preview }}</pre>
+    </div>
+  </div>
+</body>
+</html>

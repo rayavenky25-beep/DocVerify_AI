@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DocVerify AI — Academic Marksheet Verification</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">DocVerify AI</a>
+    <span class="nav-meta">OpenCV • Pytesseract OCR • SQLite Registry • NetworkX</span>
+  </div>
+
+  <div class="container">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="alert">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="hero">
+      <h1>Forensic Academic Marksheet Verification</h1>
+      <p>Upload an original marksheet image to verify authenticity against the institutional database, or upload a tampered marksheet to detect grade, GPA, or pixel-level anomalies.</p>
+
+      <form class="upload-box" action="{{ url_for('verify_document') }}" method="POST" enctype="multipart/form-data">
+        <strong>Select Marksheet Image (PNG, JPG, JPEG, WEBP)</strong>
+        <input type="file" name="marksheet" accept="image/*" required>
+        <button type="submit" class="btn">Run Forensic &amp; OCR Verification</button>
+      </form>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Seeded Institutional Registry Record</h2>
+        {% if student %}
+        <table>
+          <tr><th>Register No</th><td><code>{{ student.reg_no }}</code></td></tr>
+          <tr><th>Candidate Name</th><td><strong>{{ student.student_name }}</strong></td></tr>
+          <tr><th>Serial Number</th><td><code>{{ student.serial_no }}</code></td></tr>
+          <tr><th>Programme</th><td>{{ student.programme }}</td></tr>
+          <tr><th>SGPA / CGPA</th><td><strong>{{ student.sgpa }} / {{ student.cgpa }}</strong></td></tr>
+          <tr><th>Registered Courses</th><td>{{ student.courses|length }} courses seeded in <code>veltech.db</code></td></tr>
+        </table>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Recent Verification Audit Log</h2>
+        {% if logs %}
+        <table>
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Reg No</th>
+              <th>Verdict</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in logs %}
+            <tr>
+              <td>{{ row.filename }}</td>
+              <td><code>{{ row.reg_no }}</code></td>
+              <td>
+                {% if 'VERIFIED' in row.verdict %}
+                  <span class="badge badge-success">VERIFIED</span>
+                {% else %}
+                  <span class="badge badge-warning">REVIEW</span>
+                {% endif %}
+              </td>
+              <td>{{ row.trust_score }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p style="color:#64748b;">No documents verified yet. Upload your first marksheet above.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>
