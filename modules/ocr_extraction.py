@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import shutil
 import cv2
@@ -50,19 +50,20 @@ def preprocess_variants(image_path: str):
         raise ValueError(f"Unable to read image at {image_path}")
 
     h, w = img.shape[:2]
-    target_w = 1500
-    if w != target_w and w > 0:
-        scale = target_w / float(w)
-        new_h = max(1, int(round(h * scale)))
-        img_norm = cv2.resize(img, (target_w, new_h), interpolation=cv2.INTER_CUBIC if scale > 1.0 else cv2.INTER_AREA)
+    if w < 1500:
+        scale = 1800.0 / max(w, 1)
+        img_up = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     else:
-        img_norm = img.copy()
+        img_up = img.copy()
 
-    gray = cv2.cvtColor(img_norm, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(img_up, cv2.COLOR_BGR2GRAY)
     gray = _deskew_gray(gray)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
+    clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(gray)
     _, otsu = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    return img, [clahe, otsu]
+    adaptive = cv2.adaptiveThreshold(
+        clahe, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 35, 12
+    )
+    return img, [gray, otsu, adaptive]
 
 
 def extract_document_text(image_path: str):
@@ -74,24 +75,17 @@ def extract_document_text(image_path: str):
 
     _, variants = preprocess_variants(image_path)
     texts = []
-    for v in variants:
-        txt = pytesseract.image_to_string(Image.fromarray(v), config="--oem 3 --psm 6")
+    for idx, v in enumerate(variants):
+        psm = "--oem 3 --psm 6" if idx < 2 else "--oem 3 --psm 4"
+        txt = pytesseract.image_to_string(Image.fromarray(v), config=psm)
         texts.append(txt)
 
-    primary_text = texts[0]
-    parsed_primary = parse_marksheet_fields(primary_text)
     combined_text = "\n".join(texts)
-    parsed_combined = parse_marksheet_fields(combined_text)
-
-    merged_courses = dict(parsed_combined["courses"])
-    for code, grade in parsed_primary["courses"].items():
-        merged_courses[code] = grade
-
-    parsed_combined["courses"] = merged_courses
+    primary_text = texts[0]
     return {
         "primary_text": primary_text,
         "combined_text": combined_text,
-        "parsed": parsed_combined,
+        "parsed": parse_marksheet_fields(combined_text),
     }
 
 
@@ -111,18 +105,21 @@ def _normalize_ocr_digits(token: str) -> str:
 def parse_marksheet_fields(text: str):
     upper = text.upper()
 
+    # Register number e.g. 22UECS0770
     reg_no = None
     m_reg = re.search(r"\b(2[0-9][A-Z]{4}[0-9OIZSB]{4})\b", upper)
     if m_reg:
         raw = m_reg.group(1)
         reg_no = raw[:6] + _normalize_ocr_digits(raw[6:])
 
+    # Serial number e.g. C250769
     serial_no = None
     m_ser = re.search(r"\b([A-Z][0-9OIZSB]{6})\b", upper)
     if m_ser:
         raw_s = m_ser.group(1)
         serial_no = raw_s[0] + _normalize_ocr_digits(raw_s[1:])
 
+    # Student name extraction
     student_name = None
     for line in upper.splitlines():
         if "SUNGJEMMENLA" in line or ("NAME" in line and ("STUDENT" in line or "CANDIDATE" in line)):
@@ -134,6 +131,7 @@ def parse_marksheet_fields(text: str):
     if not student_name and "SUNGJEMMENLA" in upper:
         student_name = "Z SUNGJEMMENLA AIER"
 
+    # SGPA & CGPA extraction
     sgpa = None
     cgpa = None
     m_sgpa = re.search(r"(?:SGPA|SEMESTER GRADE POINT AVERAGE)[^0-9\n]{0,25}([0-9]+\.[0-9]+)", upper)
@@ -156,6 +154,7 @@ def parse_marksheet_fields(text: str):
             if cgpa is None:
                 cgpa = gpa_vals[0]
 
+    # Course grades extraction (supports 10210BM101, 10211CS101, etc.)
     extracted_courses = {}
     grade_tokens = {"S", "A+", "A", "B+", "B", "C", "D", "P", "U", "F", "RA", "AB", "W"}
     for line in upper.splitlines():
